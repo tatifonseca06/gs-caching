@@ -1,0 +1,7 @@
+com/example/caching/AppRunner.class
+com/example/caching/BookRepository.class
+com/example/caching/CachingApplication.class
+com/example/caching/BookRepositoryProxy.class
+com/example/caching/Book.class
+com/example/caching/SimpleBookRepository.class
+com/example/caching/BookController.class

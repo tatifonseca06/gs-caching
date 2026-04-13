@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spring Caching — Proxy Pattern Demo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #38bdf8;
+      margin-bottom: 0.5rem;
+    }
+
+    header p {
+      color: #94a3b8;
+      font-size: 0.95rem;
+    }
+
+    .diagram {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+      margin: 0 auto 2rem;
+      max-width: 680px;
+      text-align: center;
+    }
+
+    .diagram h3 {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #64748b;
+      margin-bottom: 1rem;
+    }
+
+    .pattern-flow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .pattern-box {
+      background: #0f172a;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 0.5rem 1rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .pattern-box.client  { border-color: #38bdf8; color: #38bdf8; }
+    .pattern-box.proxy   { border-color: #a78bfa; color: #a78bfa; }
+    .pattern-box.real    { border-color: #fb923c; color: #fb923c; }
+    .pattern-box.cache   { border-color: #4ade80; color: #4ade80; }
+
+    .arrow { color: #475569; font-size: 1.2rem; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      max-width: 900px;
+      margin: 0 auto 2rem;
+    }
+
+    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 1rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      margin-bottom: 0.4rem;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      color: #e2e8f0;
+      padding: 0.6rem 0.8rem;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input[type="text"]:focus { border-color: #38bdf8; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.6rem 1.2rem;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: opacity 0.2s, transform 0.1s;
+      margin-top: 0.75rem;
+    }
+
+    .btn:hover { opacity: 0.85; }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-primary { background: #38bdf8; color: #0f172a; }
+    .btn-danger  { background: #f43f5e; color: #fff; }
+    .btn-ghost   { background: #334155; color: #e2e8f0; }
+
+    .result {
+      margin-top: 1rem;
+      padding: 1rem;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      min-height: 60px;
+      font-size: 0.85rem;
+      display: none;
+    }
+
+    .result.visible { display: block; }
+
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .badge-hit   { background: #14532d; color: #4ade80; }
+    .badge-miss  { background: #431407; color: #fb923c; }
+
+    .book-title {
+      font-weight: 700;
+      color: #e2e8f0;
+      font-size: 1rem;
+      margin-bottom: 0.4rem;
+    }
+
+    .book-isbn {
+      color: #64748b;
+      font-size: 0.8rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .time-bar-wrap {
+      margin-top: 0.6rem;
+    }
+
+    .time-label {
+      font-size: 0.75rem;
+      color: #94a3b8;
+      margin-bottom: 0.3rem;
+    }
+
+    .time-bar {
+      height: 8px;
+      border-radius: 4px;
+      background: #1e293b;
+      overflow: hidden;
+    }
+
+    .time-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.6s ease;
+    }
+
+    .time-fill.slow { background: #fb923c; }
+    .time-fill.fast { background: #4ade80; }
+
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #334155;
+      border-top-color: #38bdf8;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      vertical-align: middle;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .log-section {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.75rem;
+    }
+
+    .log-header h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+
+    #log {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 1rem;
+      font-family: 'Courier New', monospace;
+      font-size: 0.8rem;
+      max-height: 280px;
+      overflow-y: auto;
+      color: #64748b;
+    }
+
+    .log-entry { margin-bottom: 0.3rem; line-height: 1.5; }
+    .log-entry .ts { color: #334155; }
+    .log-entry.hit  .msg { color: #4ade80; }
+    .log-entry.miss .msg { color: #fb923c; }
+    .log-entry.info .msg { color: #38bdf8; }
+    .log-entry.warn .msg { color: #fbbf24; }
+
+    .cache-status {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+      color: #94a3b8;
+    }
+
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+    }
+
+    .quick-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.75rem;
+    }
+
+    .quick-btns button {
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #94a3b8;
+      padding: 0.3rem 0.7rem;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .quick-btns button:hover {
+      border-color: #38bdf8;
+      color: #38bdf8;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Spring Caching — Proxy Pattern</h1>
+    <p>Demonstrates how a Proxy transparently intercepts calls and caches results</p>
+  </header>
+
+  <!-- Pattern diagram -->
+  <div class="diagram">
+    <h3>Proxy Pattern — Architecture</h3>
+    <div class="pattern-flow">
+      <div class="pattern-box client">Frontend (Client)</div>
+      <div class="arrow">→</div>
+      <div class="pattern-box proxy">BookRepositoryProxy<br><small style="font-weight:400;font-size:0.7rem">checks HashMap cache</small></div>
+      <div class="arrow">→</div>
+      <div class="pattern-box real">SimpleBookRepository<br><small style="font-weight:400;font-size:0.7rem">slow (3s delay)</small></div>
+    </div>
+    <div style="margin-top:0.75rem; font-size:0.75rem; color:#64748b;">
+      Cache HIT → proxy returns instantly &nbsp;|&nbsp; Cache MISS → proxy calls real repo, stores result
+    </div>
+  </div>
+
+  <div class="grid">
+
+    <!-- Fetch book card -->
+    <div class="card">
+      <h2>Fetch a Book</h2>
+      <label for="isbn">ISBN</label>
+      <input type="text" id="isbn" value="isbn-1234" placeholder="e.g. isbn-1234" />
+
+      <div class="quick-btns">
+        <button onclick="setIsbn('isbn-1234')">isbn-1234</button>
+        <button onclick="setIsbn('isbn-4567')">isbn-4567</button>
+        <button onclick="setIsbn('isbn-9999')">isbn-9999</button>
+        <button onclick="setIsbn('isbn-0001')">isbn-0001</button>
+      </div>
+
+      <button class="btn btn-primary" id="fetchBtn" onclick="fetchBook()">
+        Fetch Book
+      </button>
+
+      <div class="result" id="fetchResult"></div>
+    </div>
+
+    <!-- Cache controls card -->
+    <div class="card">
+      <h2>Cache Controls</h2>
+      <p style="font-size:0.85rem;color:#94a3b8;margin-bottom:1rem;">
+        The Proxy maintains its own HashMap. Clear it to force a cache MISS on the next request.
+      </p>
+
+      <button class="btn btn-ghost" onclick="getCacheStatus()">
+        Check Cache Status
+      </button>
+      <button class="btn btn-danger" onclick="clearCache()">
+        Clear Cache
+      </button>
+
+      <div class="result" id="cacheResult"></div>
+    </div>
+
+  </div>
+
+  <!-- Log -->
+  <div class="log-section">
+    <div class="log-header">
+      <h2>Activity Log</h2>
+      <div class="cache-status">
+        <div class="dot"></div>
+        <span id="cacheStatusText">Proxy active</span>
+        &nbsp;
+        <button class="btn btn-ghost" style="padding:0.3rem 0.7rem;font-size:0.75rem;margin-top:0" onclick="clearLog()">Clear log</button>
+      </div>
+    </div>
+    <div id="log"></div>
+  </div>
+
+  <script>
+    const API = 'http://localhost:8080/api/books';
+
+    function setIsbn(val) {
+      document.getElementById('isbn').value = val;
+    }
+
+    function log(message, type = 'info') {
+      const el = document.getElementById('log');
+      const ts = new Date().toLocaleTimeString();
+      const entry = document.createElement('div');
+      entry.className = `log-entry ${type}`;
+      entry.innerHTML = `<span class="ts">[${ts}]</span> <span class="msg">${message}</span>`;
+      el.prepend(entry);
+    }
+
+    function clearLog() {
+      document.getElementById('log').innerHTML = '';
+    }
+
+    async function fetchBook() {
+      const isbn = document.getElementById('isbn').value.trim();
+      if (!isbn) return;
+
+      const btn = document.getElementById('fetchBtn');
+      const result = document.getElementById('fetchResult');
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Fetching...';
+      result.className = 'result visible';
+      result.innerHTML = '<span class="spinner"></span> Waiting for proxy...';
+
+      log(`Requesting book: <strong>${isbn}</strong>`, 'info');
+
+      try {
+        const res = await fetch(`${API}/${isbn}`);
+        const data = await res.json();
+
+        const isHit = data.fromCache;
+        const ms = data.elapsedMs;
+        const maxMs = 3500;
+        const pct = Math.min((ms / maxMs) * 100, 100);
+        const fillClass = ms < 200 ? 'fast' : 'slow';
+        const badgeClass = isHit ? 'badge-hit' : 'badge-miss';
+        const badgeText = isHit ? 'CACHE HIT' : 'CACHE MISS';
+
+        result.innerHTML = `
+          <div class="book-title">${data.book.title}</div>
+          <div class="book-isbn">ISBN: ${data.book.isbn}</div>
+          <span class="badge ${badgeClass}">${badgeText}</span>
+          <div class="time-bar-wrap">
+            <div class="time-label">Response time: <strong>${ms} ms</strong> &nbsp;|&nbsp; Cache size: ${data.cacheSize} book(s)</div>
+            <div class="time-bar">
+              <div class="time-fill ${fillClass}" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+
+        log(
+          isHit
+            ? `Cache HIT — returned in <strong>${ms}ms</strong> (no real repo call)`
+            : `Cache MISS — called real repo, took <strong>${ms}ms</strong>, result stored`,
+          isHit ? 'hit' : 'miss'
+        );
+
+        document.getElementById('cacheStatusText').textContent = `${data.cacheSize} book(s) cached`;
+
+      } catch (e) {
+        result.innerHTML = `<span style="color:#f43f5e">Error: ${e.message}. Is the Spring server running on :8080?</span>`;
+        log(`Error fetching book: ${e.message}`, 'warn');
+      }
+
+      btn.disabled = false;
+      btn.innerHTML = 'Fetch Book';
+    }
+
+    async function getCacheStatus() {
+      const result = document.getElementById('cacheResult');
+      result.className = 'result visible';
+
+      try {
+        const res = await fetch(`${API}/cache/status`);
+        const data = await res.json();
+        result.innerHTML = `<span style="color:#4ade80">${data.message}</span>`;
+        document.getElementById('cacheStatusText').textContent = `${data.cacheSize} book(s) cached`;
+        log(`Cache status: ${data.message}`, 'info');
+      } catch (e) {
+        result.innerHTML = `<span style="color:#f43f5e">${e.message}</span>`;
+      }
+    }
+
+    async function clearCache() {
+      const result = document.getElementById('cacheResult');
+      result.className = 'result visible';
+
+      try {
+        const res = await fetch(`${API}/cache`, { method: 'DELETE' });
+        const data = await res.json();
+        result.innerHTML = `<span style="color:#fb923c">${data.message}</span>`;
+        document.getElementById('cacheStatusText').textContent = 'Cache cleared';
+        log('Cache cleared — next requests will be MISS', 'warn');
+      } catch (e) {
+        result.innerHTML = `<span style="color:#f43f5e">${e.message}</span>`;
+      }
+    }
+
+    // Allow Enter key to fetch
+    document.getElementById('isbn').addEventListener('keydown', e => {
+      if (e.key === 'Enter') fetchBook();
+    });
+
+    log('Frontend loaded — proxy is ready', 'info');
+  </script>
+</body>
+</html>
